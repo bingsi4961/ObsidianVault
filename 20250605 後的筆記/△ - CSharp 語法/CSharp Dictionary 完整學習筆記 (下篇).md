@@ -40,7 +40,6 @@ source.ToDictionary(keySelector, valueSelector, comparer)
 ```
 
 ---
-
 ### 常見使用情境
 
 #### 情境一：物件集合轉換
@@ -133,7 +132,6 @@ bool found = caseInsensitiveDict.ContainsKey("apikey"); // true
 ```
 
 ---
-
 ## 二、ToDictionary 最重要的注意事項：Key 唯一性
 
 這是新手最常踩的雷，我要特別提醒你。
@@ -154,7 +152,6 @@ var dict = numbers.ToDictionary(n => n); // ❌ 爆炸！
 遇到這個情況，你需要先搞清楚「為什麼會重複」，再選擇對應的處理策略。
 
 ---
-
 ## 三、重複 Key 的完整處理策略
 
 遇到重複 Key，有兩種本質上不同的情況，處理方式也不同。
@@ -232,7 +229,6 @@ var empByDept = employees
 |不確定資料乾不乾淨|用 `GroupBy` 先分組再轉換，最安全|
 
 ---
-
 ## 四、回顧：從效能優化角度看 ToDictionary
 
 上篇說過 Dictionary 的 O(1) 查詢優勢，現在我們用一個完整的程式碼範例讓你看到「優化前 vs. 優化後」的對比：
@@ -275,7 +271,6 @@ foreach (var vmDesc in relatedDescs)
 這個優化方式在你的日常工作中很常用到，下次看到「在迴圈裡用 `FirstOrDefault` 查詢集合」的程式碼，就應該想到這個改法。
 
 ---
-
 ## 五、實務應用：快取機制實作
 
 Dictionary 非常適合用來實作**簡單的記憶體快取**。下面這個範例展示了如何在 Service 層用 Dictionary 快取資料庫查詢結果：
@@ -314,7 +309,6 @@ public class ProductCacheService
 > 【補充說明】記憶體快取在 Portal / GTS 這類企業系統中要小心使用：它只適合**資料不頻繁變動**的情況（例如產品分類、部門清單、角色設定）。如果資料會被其他使用者修改，快取可能讀到舊資料。需要更完善的快取機制，可以考慮 `IMemoryCache`（.NET Core 內建）或 Redis。
 
 ---
-
 ## 六、最佳實務總結
 
 學完了這兩篇，讓我用五個核心建議幫你做個收尾：
