@@ -28,7 +28,7 @@ Topics :: {筆記跟什麼主題有關，用 `[Topic],[Topic]` 格式}
 `ToDictionary` 有四種重載形式，但你最常用到的是前兩種：
 
 ```csharp
-// 只指定 keySelector：Value 是整個物件本身
+// 只指定 keySelector：★★ Value 是整個物件本身 ★★
 source.ToDictionary(keySelector)
 
 // 同時指定 keySelector 和 valueSelector：可以自訂 Value
