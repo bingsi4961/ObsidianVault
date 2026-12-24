@@ -43,7 +43,6 @@ var employee = employeeDict[1234]; // 直接命中，不需要掃描
 這個差距有多誇張？我用一個比喻讓你感受一下。
 
 ---
-
 ### 通訊錄 vs. 便利貼索引：一個讓你秒懂的比喻
 
 想像你有一本有 100 個聯絡人的通訊錄（類比 `List`），以及一張便利貼，上面寫著每個人的名字對應到第幾頁（類比 `Dictionary`）。
@@ -87,7 +86,6 @@ foreach (var userId in targetUserIds)
 建立 Dictionary 確實需要一些初始成本，但只要後續查詢次數夠多，這個投資就非常值得。特別是在 Portal 系統或 GTS 系統的 API 端點中，經常需要對同一批資料重複查詢時，這個優化效果尤其顯著。
 
 ---
-
 ## 二、Dictionary 的基本概念
 
 現在你已經知道「為什麼要用 Dictionary」了，讓我們來看它的基本特性。
@@ -129,7 +127,6 @@ string name = nameDict[1]; // ✅ 取得 "張三"（Key 是 1，不是「第 0 �
 > ⚠️ **常見誤解提醒**：Dictionary 裡的 Key `1` 跟「第 1 個位置」是不同的概念。`nameDict[1]` 的意思是「找 Key 等於 1 的那筆資料」，而不是「第 1 個元素」。如果你沒有存 Key = 0 的資料，`nameDict[0]` 就會直接丟出 `KeyNotFoundException`。
 
 ---
-
 ## 三、資料存取方式：四種方法，各有適用場景
 
 Dictionary 有好幾種取值方式，選錯會讓你的程式不是效能差就是意外崩潰。讓我們逐一說明。
@@ -284,7 +281,6 @@ foreach (int score in scores.Values)
 > ⚠️ **遍歷時不能修改 Dictionary**：在 `foreach` 迴圈過程中，如果你嘗試新增或刪除 Dictionary 的項目，會拋出 `InvalidOperationException`。如果需要在遍歷過程中修改，先把要刪除/新增的 Key 收集到一個 `List`，迴圈結束後再統一操作。
 
 ---
-
 ## 五、存取方式選擇指南
 
 最後用一張表幫你整理，面對不同情境該選哪種方式：
