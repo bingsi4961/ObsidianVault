@@ -90,16 +90,18 @@ foreach (var userId in userIds)
 有時候你的來源不是物件集合，而是純字串陣列。`ToDictionary` 一樣適用，只是 keySelector 的寫法不同：
 
 ```csharp
-var fruits = new[] { "Apple", "Banana", "Cherry" };
+var fruits = new[] { "Fig", "Apple", "Banana" };
 
 // 以第一個字母作為 Key，整個字串作為 Value
-// 結果：{ 'A' -> "Apple", 'B' -> "Banana", 'C' -> "Cherry" }
+// 結果：{ 'F' -> "Fig", 'A' -> "Apple", 'B' -> "Banana" }
 var fruitDict = fruits.ToDictionary(fruit => fruit[0]);
 
 // 以字串長度作為 Key，轉大寫後的字串作為 Value
-// ⚠️ 注意："Apple" 和 "Mango" 都是 5 個字，若集合裡同時存在，就會重複 Key 爆炸
+// 結果：{ 3 -> "FIG", 5 -> "APPLE", 6 -> "BANANA" }
 var lengthDict = fruits.ToDictionary(fruit => fruit.Length, fruit => fruit.ToUpper());
 ```
+
+⚠️ 這兩種 Key 都很容易重複，只適合用來練習語法。例如再加入 `"Cherry"`，它和 `"Banana"` 都是 6 個字母，`lengthDict` 就會拋出例外。
 
 #### 情境四：結合 LINQ Where 縮小範圍再建立索引
 
@@ -117,18 +119,27 @@ var itEmployeeDict = employees
 這在處理 HTTP Header、設定檔名稱、使用者輸入時很實用：
 
 ```csharp
-var configKeys = new[] { "ApiKey", "apikey", "APIKEY" };
-
-// 加上 StringComparer.OrdinalIgnoreCase，大小寫不同的 Key 視為相同
-// ⚠️ 注意：這代表 "ApiKey" 和 "apikey" 會被視為同一個 Key，
-//    如果集合裡兩個都有，一樣會拋出重複 Key 的例外
-var caseInsensitiveDict = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+var settings = new[]
 {
-    { "ApiKey", 1 }
+    new { Name = "ApiKey",  Value = "abc" },
+    new { Name = "Timeout", Value = "30" }
 };
 
-// 之後查詢時，"apikey"、"APIKEY"、"ApiKey" 都能找到同一筆資料
-bool found = caseInsensitiveDict.ContainsKey("apikey"); // true
+// 第三個參數指定比較器，大小寫不同的 Key 視為相同
+var settingDict = settings.ToDictionary(
+    s => s.Name,
+    s => s.Value,
+    StringComparer.OrdinalIgnoreCase);
+
+// "apikey"、"APIKEY"、"ApiKey" 都能找到同一筆資料
+var value = settingDict["APIKEY"]; // "abc"
+```
+
+⚠️ 既然大小寫不同也視為相同，來源就不能同時有 `"ApiKey"` 和 `"apikey"`：
+
+```csharp
+var configKeys = new[] { "ApiKey", "apikey", "APIKEY" };
+var dict = configKeys.ToDictionary(k => k, StringComparer.OrdinalIgnoreCase); // ❌ ArgumentException
 ```
 
 ---
@@ -136,11 +147,7 @@ bool found = caseInsensitiveDict.ContainsKey("apikey"); // true
 
 這是新手最常踩的雷，我要特別提醒你。
 
-**`ToDictionary` 遇到重複 Key 時，會直接拋出例外**：
-
-```
-System.ArgumentException: An item with the same key has already been added.
-```
+**`ToDictionary` 遇到重複 Key 時，會直接拋出例外 ArgumentException**：
 
 ```csharp
 var numbers = new[] { 1, 2, 2, 3 }; // 有兩個 2
@@ -149,7 +156,18 @@ var numbers = new[] { 1, 2, 2, 3 }; // 有兩個 2
 var dict = numbers.ToDictionary(n => n); // ❌ 爆炸！
 ```
 
-遇到這個情況，你需要先搞清楚「為什麼會重複」，再選擇對應的處理策略。
+可以用這段找出重複的 Key：
+
+```csharp
+var numbers = new[] { 1, 2, 2, 3 };
+var duplicateKeys = numbers
+    .GroupBy(n => n)
+    .Where(g => g.Count() > 1)
+    .Select(g => g.Key)
+    .ToList(); // [2]
+```
+
+**另外，<mark style="background:#b1ffff">Key 也不能是 null</mark>**，否則會拋出 `ArgumentNullException`。用可為 null 的欄位（`string`、`int?`）當 Key 時要特別留意。
 
 ---
 ## 三、重複 Key 的完整處理策略
@@ -160,27 +178,28 @@ var dict = numbers.ToDictionary(n => n); // ❌ 爆炸！
 
 ```csharp
 // Id 重複 — 這才是真正需要處理的情況
-var employees = new List<Employee>
+var histories = new List<DeptHistory>
 {
-    new Employee { Id = 1, Name = "張三", Department = "IT" },
-    new Employee { Id = 1, Name = "李四", Department = "HR" }, // Id 重複！
+    new DeptHistory { EmpId = 1, Department = "HR", ChangedAt = new DateTime(2024, 1, 1) },
+    new DeptHistory { EmpId = 1, Department = "IT", ChangedAt = new DateTime(2025, 6, 1) },
+    new DeptHistory { EmpId = 2, Department = "QA", ChangedAt = new DateTime(2024, 3, 1) }
 };
 ```
 
 **策略 A：只保留第一筆（保留最早的）**
 
 ```csharp
-var empDict = employees
-    .GroupBy(emp => emp.Id)
-    .ToDictionary(g => g.Key, g => g.First());
+var firstDept = histories
+    .GroupBy(h => h.EmpId)
+    .ToDictionary(g => g.Key, g => g.OrderBy(h => h.ChangedAt).First());
 ```
 
 **策略 B：只保留最後一筆（以最新的覆蓋舊的）**
 
 ```csharp
-var empDict = employees
-    .GroupBy(emp => emp.Id)
-    .ToDictionary(g => g.Key, g => g.Last());
+var latestDept = histories
+    .GroupBy(h => h.EmpId)
+    .ToDictionary(g => g.Key, g => g.OrderByDescending(h => h.ChangedAt).First());
 ```
 
 **策略 C：保留全部，一個 Key 對應多筆資料**
@@ -188,50 +207,74 @@ var empDict = employees
 這是業務邏輯真正允許一個 Key 對應多筆資料的情況（例如：一個部門有多名員工）：
 
 ```csharp
-// Dictionary<int, List<Employee>> — 一個 Id 對應一個員工清單
-var empDict = employees
-    .GroupBy(emp => emp.Id)
+// Dictionary<int, List<DeptHistory>>：一位員工對應多筆異動紀錄
+var historyDict = histories
+    .GroupBy(h => h.EmpId)
     .ToDictionary(g => g.Key, g => g.ToList());
 
-// 使用時：
-var list = empDict[1]; // 取得 Id=1 的所有員工清單
+var list = historyDict[1]; // EmpId=1 的所有異動紀錄，共 2 筆
 ```
+
+**策略 D：用 `ToLookup` 保留全部**
+
+如果建好後只需要查詢，`ToLookup` 更簡潔：
+
+```csharp
+var historyLookup = histories.ToLookup(h => h.EmpId);
+var found = historyLookup[1].Count();     // 2
+var missing = historyLookup[999].Count(); // 0：查不到時是空集合，不會拋例外
+```
+
+| 比較             | `GroupBy` + `ToDictionary` | `ToLookup` |
+| -------------- | -------------------------- | ---------- |
+| Key 不存在時用索引器取值 | 拋 `KeyNotFoundException`   | 回傳空集合      |
+| 建立後可否新增、移除 Key | 可以                         | 不可以        |
+| 適合             | 之後還要修改內容                   | 只查詢        |
 
 ### 情況二：Value 欄位重複（不需要處理）
 
 這個觀念很重要：**Dictionary 只要求 Key 唯一，Value 重複完全沒問題**。
 
 ```csharp
-// Department 的值都是 "IT" → 完全正常，不會報錯
-// 因為 Key（Id）都不同：1、2、3
-var empDict = employees.ToDictionary(emp => emp.Id); // ✅ 完全沒問題
+var staff = new List<Employee>
+{
+    new Employee { Id = 1, Name = "張三", Department = "IT" },
+    new Employee { Id = 2, Name = "李四", Department = "HR" },
+    new Employee { Id = 3, Name = "王五", Department = "IT" }
+};
+
+// 結果：{ 1 -> "IT", 2 -> "HR", 3 -> "IT" }
+// Value "IT" 出現兩次，但 Key（1、2、3）都不同
+var deptById = staff.ToDictionary(emp => emp.Id, emp => emp.Department); // ✅
 ```
 
 但如果你想**以 Value 欄位（例如 Department）當作 Key**，那情況就不同了——它就變成了 Key，就必須處理重複：
 
 ```csharp
 // 以 Department 為 Key → "IT" 出現兩次，爆炸！
-var empDict = employees.ToDictionary(emp => emp.Department); // ❌
+var empByDept = staff.ToDictionary(emp => emp.Department); // ❌ ArgumentException
 
 // 正確做法：一個部門對應多位員工
-var empByDept = employees
+var empByDept = staff
     .GroupBy(emp => emp.Department)
     .ToDictionary(g => g.Key, g => g.ToList()); // ✅
 ```
 
 ### 快速判斷表
 
-|情境|建議做法|
-|---|---|
-|Key 重複，業務上只需要一筆|`GroupBy` + `First()` 或 `Last()`|
-|Key 重複，業務上需要全部資料|`GroupBy` + `ToList()`|
-|Value 重複|不需要處理，Dictionary 允許|
-|不確定資料乾不乾淨|用 `GroupBy` 先分組再轉換，最安全|
+| 情境                   | 建議做法                                    |
+| -------------------- | --------------------------------------- |
+| Key 理應唯一（例如主鍵）       | 直接 `ToDictionary`，重複時讓例外暴露問題            |
+| Key 允許重複，只需要一筆       | `GroupBy` + 明確排序 + `First()`            |
+| Key 允許重複，全部都要，只查詢    | `ToLookup`                              |
+| Key 允許重複，全部都要，之後還會修改 | `GroupBy` + `ToDictionary` + `ToList()` |
+| Value 重複             | 不需要處理                                   |
+| 不確定 Key 是否唯一         | 先查明資料規則，不要直接用 `GroupBy` + `First()` 蓋過去 |
 
 ---
 ## 四、回顧：從效能優化角度看 ToDictionary
 
-上篇說過 Dictionary 的 O(1) 查詢優勢，現在我們用一個完整的程式碼範例讓你看到「優化前 vs. 優化後」的對比：
+上篇說過 Dictionary 的 O(1) 查詢優勢，現在我們用一個完整的程式碼範例，讓你看到「優化前 vs. 優化後」的對比：
 
 ```csharp
 // =========== 優化前（效能差）===========

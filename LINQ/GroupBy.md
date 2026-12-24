@@ -6,7 +6,8 @@ tags: [LINQ]
 
 ## 1. GroupBy 基本概念
 
-GroupBy 是 LINQ (Language Integrated Query) 中的一個關鍵方法，用於將集合分組處理。它能依照指定的條件將資料集合分割成多個子集合，每個子集合擁有相同的分組鍵值。
+GroupBy 是 LINQ (Language Integrated Query) 中的一個關鍵方法，用於將集合分組處理。
+它能依照指定的條件，將資料集合分割成多個子集合，每個子集合擁有相同的分組鍵值。
 
 ### 1.1 基本語法
 
